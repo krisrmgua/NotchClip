@@ -1,0 +1,89 @@
+import AppKit
+import NotchCore
+import SwiftUI
+
+/// Shared state for the notch: what is shown, the active chip and collection, search, selection and pin.
+@MainActor
+final class AppModel: ObservableObject {
+    let store: ClipStore
+
+    @Published var kind: ClipKind? = nil { didSet { reload() } }
+    @Published var collection: String? = nil { didSet { reload() } }
+    @Published var query: String = "" { didSet { reload() } }
+    @Published private(set) var items: [ClipItem] = []
+    @Published var selection: Set<Int64> = []
+    @Published var pinned = false
+    @Published var isEditing = false
+    @Published var collections: [String] = NotchSettings.collections {
+        didSet { NotchSettings.collections = collections }
+    }
+
+    /// Set by the controller so the panel can close after a paste.
+    var onClose: (() -> Void)?
+    /// Set by the app so the monitor ignores the paste it is about to make.
+    var onWillWrite: (() -> Void)?
+
+    init(store: ClipStore) {
+        self.store = store
+    }
+
+    func reload() {
+        items = (try? store.items(kind: kind, collection: collection, query: query)) ?? []
+        selection = selection.intersection(Set(items.map(\.id)))
+    }
+
+    /// Plain click: put the item back on the clipboard and close the panel.
+    func paste(_ item: ClipItem) {
+        guard let payload = try? store.payload(id: item.id) else { return }
+        onWillWrite?()
+        PasteboardWriter.write(kind: item.kind, payload: payload)
+        try? store.touch(item.id)
+        reload()
+        onClose?()
+    }
+
+    /// Command click: add or remove from the selection.
+    func toggleSelect(_ item: ClipItem) {
+        if selection.contains(item.id) { selection.remove(item.id) } else { selection.insert(item.id) }
+    }
+
+    func clearSelection() {
+        selection.removeAll()
+    }
+
+    func togglePin(_ item: ClipItem) {
+        try? store.setPinned(item.id, !item.pinned)
+        reload()
+    }
+
+    func move(_ item: ClipItem, to name: String?) {
+        try? store.setCollection(item.id, name)
+        reload()
+    }
+
+    func delete(_ ids: Set<Int64>) {
+        try? store.delete(Array(ids))
+        selection.subtract(ids)
+        reload()
+    }
+
+    func deleteSelected() {
+        delete(selection)
+    }
+
+    func addCollection(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, !collections.contains(trimmed) else { return }
+        collections.append(trimmed)
+        collection = trimmed
+    }
+
+    /// Dragging a text-like card into another app gives it the text.
+    func dragProvider(for item: ClipItem) -> NSItemProvider {
+        guard item.kind != .screenshot, item.kind != .file, item.kind != .folder,
+              let payload = try? store.payload(id: item.id) else {
+            return NSItemProvider()
+        }
+        return NSItemProvider(object: NSString(string: String(decoding: payload, as: UTF8.self)))
+    }
+}

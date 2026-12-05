@@ -103,6 +103,11 @@ public final class ClipStore {
         return out
     }
 
+    /// Marks an item as just used, so it moves to the top.
+    public func touch(_ id: Int64, now: Date = Date()) throws {
+        try run("UPDATE clips SET used = ? WHERE id = ?", [.double(now.timeIntervalSince1970), .int(id)])
+    }
+
     public func setPinned(_ id: Int64, _ pinned: Bool) throws {
         try run("UPDATE clips SET pinned = ? WHERE id = ?", [.int(pinned ? 1 : 0), .int(id)])
     }

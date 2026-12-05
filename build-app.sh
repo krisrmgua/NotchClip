@@ -18,6 +18,7 @@ rm -rf "$BUNDLE_DIR"
 mkdir -p "$BUNDLE_DIR/Contents/MacOS" "$BUNDLE_DIR/Contents/Resources"
 cp "$BIN_PATH" "$BUNDLE_DIR/Contents/MacOS/${APP_NAME}"
 cp "$SCRIPT_DIR/Resources/Info.plist" "$BUNDLE_DIR/Contents/Info.plist"
+cp "$SCRIPT_DIR/Resources/NotchClip.icns" "$BUNDLE_DIR/Contents/Resources/NotchClip.icns"
 printf "APPL????" > "$BUNDLE_DIR/Contents/PkgInfo"
 
 echo "Signing (ad-hoc)..."

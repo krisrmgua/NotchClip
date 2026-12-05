@@ -172,10 +172,18 @@ final class StoreTests: XCTestCase {
 
     func testPlaintextNeverReachesTheDatabaseFile() throws {
         let secret = "correct horse battery staple 8731"
-        _ = try store.insert(draft(secret))
+        let app = "SecretAppName"
+        _ = try store.insert(ClipDraft(kind: .text, preview: secret, thumbnail: nil, payload: Data(secret.utf8),
+                                       sourceName: app, sourceBundle: "com.example.secret"))
+        let id = try store.items().first!.id
+        try store.setCollection(id, "PrivateCollection")
         let file = dir.appendingPathComponent("clips.sqlite")
         let bytes = try Data(contentsOf: file)
         XCTAssertNil(bytes.range(of: Data(secret.utf8)), "the preview and payload are encrypted on disk")
+        XCTAssertNil(bytes.range(of: Data(app.utf8)), "the source app name is encrypted on disk")
+        XCTAssertNil(bytes.range(of: Data("PrivateCollection".utf8)), "collection names are encrypted on disk")
+        XCTAssertEqual(try store.items().first?.sourceName, app)
+        XCTAssertEqual(try store.items().first?.collection, "PrivateCollection")
     }
 
     func testReopeningWithTheSameKeyReadsHistory() throws {

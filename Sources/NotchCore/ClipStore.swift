@@ -7,7 +7,8 @@ public enum StoreError: Error {
 }
 
 /// SQLite history. Previews, thumbnails and payloads are encrypted with the vault before they are written.
-/// Kind, timestamps, pin state and collection stay readable so sorting and filtering stay fast.
+/// Only kind, hash, timestamps and pin state are readable, so sorting and filtering stay fast.
+/// Source app and collection names are encrypted too.
 public final class ClipStore {
     private var db: OpaquePointer?
     private let vault: Vault
@@ -19,6 +20,8 @@ public final class ClipStore {
         guard sqlite3_open(path, &db) == SQLITE_OK else {
             throw StoreError.open(String(cString: sqlite3_errmsg(db)))
         }
+        // Owner-only, so other accounts on this Mac cannot read even the encrypted file.
+        chmod(path, 0o600)
         try exec("""
             CREATE TABLE IF NOT EXISTS clips (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -48,18 +51,21 @@ public final class ClipStore {
         let hash = draft.hash
         if let existing = try idForHash(hash) {
             try run("UPDATE clips SET used = ?, source_name = ?, source_bundle = ? WHERE id = ?",
-                    [.double(now.timeIntervalSince1970), .text(draft.sourceName), .text(draft.sourceBundle), .int(existing)])
+                    [.double(now.timeIntervalSince1970), .blobOptional(try sealText(draft.sourceName)),
+                     .blobOptional(try sealText(draft.sourceBundle)), .int(existing)])
             return existing
         }
         let preview = try vault.seal(Data(draft.preview.utf8))
         let thumb = try draft.thumbnail.map { try vault.seal($0) }
         let payload = try vault.seal(draft.payload)
+        let sourceName = try sealText(draft.sourceName)
+        let sourceBundle = try sealText(draft.sourceBundle)
         try run("""
             INSERT INTO clips (kind, hash, preview, thumb, payload, source_name, source_bundle, created, used)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             [.text(draft.kind.rawValue), .text(hash), .blob(preview), .blobOptional(thumb), .blob(payload),
-             .text(draft.sourceName), .text(draft.sourceBundle), .double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970)])
+             .blobOptional(sourceName), .blobOptional(sourceBundle), .double(now.timeIntervalSince1970), .double(now.timeIntervalSince1970)])
         return sqlite3_last_insert_rowid(db)
     }
 
@@ -77,12 +83,12 @@ public final class ClipStore {
                 kind: kind,
                 preview: try decryptText(stmt, column: 2),
                 thumbnail: try decryptBlob(stmt, column: 3),
-                sourceName: text(stmt, 4),
-                sourceBundle: text(stmt, 5),
+                sourceName: try decryptText(stmt, column: 4, optional: true),
+                sourceBundle: try decryptText(stmt, column: 5, optional: true),
                 createdAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 6)),
                 usedAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 7)),
                 pinned: sqlite3_column_int(stmt, 8) != 0,
-                collection: text(stmt, 9)
+                collection: try decryptText(stmt, column: 9, optional: true)
             )
             result.append(item)
         }
@@ -113,7 +119,7 @@ public final class ClipStore {
     }
 
     public func setCollection(_ id: Int64, _ collection: String?) throws {
-        try run("UPDATE clips SET collection = ? WHERE id = ?", [.text(collection), .int(id)])
+        try run("UPDATE clips SET collection = ? WHERE id = ?", [.blobOptional(try collection.map { try vault.seal(Data($0.utf8)) }), .int(id)])
     }
 
     public func delete(_ ids: [Int64]) throws {
@@ -237,5 +243,14 @@ public final class ClipStore {
     private func decryptText(_ stmt: OpaquePointer?, column: Int32) throws -> String {
         let data = try decryptBlob(stmt, column: column) ?? Data()
         return String(decoding: data, as: UTF8.self)
+    }
+
+    private func decryptText(_ stmt: OpaquePointer?, column: Int32, optional: Bool) throws -> String? {
+        guard let data = try decryptBlob(stmt, column: column) else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    private func sealText(_ text: String?) throws -> Data? {
+        try text.map { try vault.seal(Data($0.utf8)) }
     }
 }

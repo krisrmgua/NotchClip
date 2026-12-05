@@ -18,6 +18,11 @@ open build/NotchClip.app
 
 The app lives in the menu bar (clipboard icon) and has no Dock icon. Settings are under the menu bar item.
 
+## Security notes
+
+- Previews, thumbnails, payloads, source app names and collection names are encrypted. Kind, a SHA-256 hash of the content, timestamps and the pin flag are readable in the database file. Snyk's scan flags the SQLite file itself as low-severity; the content is encrypted.
+- The database file is owner-only (0600).
+
 ## Notes
 
 - The notch needs a MacBook with a notch to look right. Other Macs get a top-centre strip.

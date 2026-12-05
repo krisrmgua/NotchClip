@@ -40,6 +40,28 @@ final class AppModel: ObservableObject {
         try? store.touch(item.id)
         reload()
         onClose?()
+        if NotchSettings.autoPaste, AXIsProcessTrusted() {
+            // Give the panel a moment to close so the app underneath has focus again.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { Self.sendCommandV() }
+        }
+    }
+
+    /// Presses Command-V in the frontmost app.
+    static func sendCommandV() {
+        let source = CGEventSource(stateID: .combinedSessionState)
+        let vKey: CGKeyCode = 9
+        let down = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: true)
+        let up = CGEvent(keyboardEventSource: source, virtualKey: vKey, keyDown: false)
+        down?.flags = .maskCommand
+        up?.flags = .maskCommand
+        down?.post(tap: .cgSessionEventTap)
+        up?.post(tap: .cgSessionEventTap)
+    }
+
+    /// Asks macOS for Accessibility permission (shows the system prompt once).
+    static func requestAccessibility() {
+        let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(options)
     }
 
     /// Command click: add or remove from the selection.

@@ -4,6 +4,10 @@ import SwiftUI
 struct SettingsView: View {
     @AppStorage("retentionCount") private var retentionCount = 500
     @AppStorage("retentionDays") private var retentionDays = 30
+    @AppStorage("hoverDelay") private var hoverDelay = 0.15
+    @AppStorage("autoPaste") private var autoPaste = true
+    @AppStorage("watchScreenshots") private var watchScreenshots = true
+    @State private var accessibilityOn = AXIsProcessTrusted()
     @State private var launchAtLogin = LoginItem.isEnabled
     @State private var excluded: [String] = Array(NotchSettings.excludedApps).sorted()
     @State private var newApp = ""
@@ -23,6 +27,23 @@ struct SettingsView: View {
                             launchAtLogin = LoginItem.isEnabled
                         }
                     }
+            }
+            Section("Opening and pasting") {
+                Stepper("Open after hovering \(String(format: "%.2f", hoverDelay)) s", value: $hoverDelay, in: 0...1, step: 0.05)
+                Toggle("Paste automatically with ⌘V after a click", isOn: $autoPaste)
+                if autoPaste && !accessibilityOn {
+                    HStack {
+                        Text("Needs Accessibility permission. Until then, clicks only copy.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Allow…") {
+                            AppModel.requestAccessibility()
+                            accessibilityOn = AXIsProcessTrusted()
+                        }
+                    }
+                }
+                Toggle("Record screenshots saved to \(NotchSettings.screenshotFolder.lastPathComponent)", isOn: $watchScreenshots)
             }
             Section("History") {
                 Stepper("Keep up to \(retentionCount) items", value: $retentionCount, in: 50...5000, step: 50)

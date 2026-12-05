@@ -9,6 +9,7 @@ final class NotchController {
     private let panel = NotchPanel()
     private var timer: Timer?
     private var lastInside = Date.distantPast
+    private var hoverStart: Date?
     private var geometry: NotchGeometry?
 
     private let panelWidth: CGFloat = 820
@@ -58,7 +59,13 @@ final class NotchController {
             guard let screen = screenUnderMouse() else { return }
             let geo = NotchGeometry(screen: screen)
             if geo.hoverZone.contains(mouse) {
-                show()
+                if hoverStart == nil { hoverStart = Date() }
+                if let start = hoverStart, Date().timeIntervalSince(start) >= NotchSettings.hoverDelay {
+                    hoverStart = nil
+                    show()
+                }
+            } else {
+                hoverStart = nil
             }
             return
         }

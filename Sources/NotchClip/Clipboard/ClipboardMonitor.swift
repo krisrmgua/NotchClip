@@ -20,9 +20,48 @@ final class ClipboardMonitor {
         self.lastCount = NSPasteboard.general.changeCount
     }
 
+    /// Screenshot files already present when the app starts are not imported.
+    private var seenScreenshots: Set<String> = []
+    private var pollCount = 0
+
     func start() {
+        seenScreenshots = Set(screenshotFiles().map(\.lastPathComponent))
         timer = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
+        }
+    }
+
+    private func screenshotFiles() -> [URL] {
+        let folder = NotchSettings.screenshotFolder
+        let files = (try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles])) ?? []
+        return files.filter { $0.pathExtension.lowercased() == "png" }
+    }
+
+    /// Imports screenshots saved to the screenshot folder since the last check. Runs about once a second.
+    private func scanScreenshots() {
+        guard NotchSettings.watchScreenshots else { return }
+        for url in screenshotFiles() where !seenScreenshots.contains(url.lastPathComponent) {
+            // Skip a file that macOS is still writing: it must be older than half a second and non-empty.
+            let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+            let modified = (attrs?[.modificationDate] as? Date) ?? Date()
+            let size = (attrs?[.size] as? NSNumber)?.intValue ?? 0
+            guard Date().timeIntervalSince(modified) > 0.5, size > 0, size <= maxPayloadBytes else { continue }
+            seenScreenshots.insert(url.lastPathComponent)
+            guard let png = try? Data(contentsOf: url) else { continue }
+            let draft = ClipDraft(kind: .screenshot, preview: "Screenshot", thumbnail: Thumbnail.make(png),
+                                  payload: png, sourceName: "Screenshot", sourceBundle: "com.apple.screencapture")
+            store(draft)
+        }
+    }
+
+    private func store(_ draft: ClipDraft) {
+        do {
+            try self.store.insert(draft)
+            try self.store.enforceRetention(maxItems: NotchSettings.retentionCount, olderThan: NotchSettings.retentionCutoff)
+            onChange?()
+        } catch {
+            NSLog("NotchClip: could not store clip: \(error)")
         }
     }
 
@@ -32,6 +71,8 @@ final class ClipboardMonitor {
     }
 
     private func poll() {
+        pollCount += 1
+        if pollCount % 3 == 0 { scanScreenshots() }
         let count = pasteboard.changeCount
         guard count != lastCount else { return }
         lastCount = count
@@ -61,13 +102,7 @@ final class ClipboardMonitor {
             sourceBundle: bundle
         ) else { return }
 
-        do {
-            try store.insert(draft)
-            try store.enforceRetention(maxItems: NotchSettings.retentionCount, olderThan: NotchSettings.retentionCutoff)
-            onChange?()
-        } catch {
-            NSLog("NotchClip: could not store clip: \(error)")
-        }
+        store(draft)
     }
 
     private func pastedImagePNG() -> Data? {

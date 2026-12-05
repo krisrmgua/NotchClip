@@ -8,6 +8,8 @@
     <string>NotchClip</string>
     <key>CFBundleIdentifier</key>
     <string>com.krisrmgua.notchclip</string>
+    <key>CFBundleIconFile</key>
+    <string>NotchClip</string>
     <key>CFBundleExecutable</key>
     <string>NotchClip</string>
     <key>CFBundlePackageType</key>

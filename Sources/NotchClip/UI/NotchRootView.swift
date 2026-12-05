@@ -104,7 +104,7 @@ struct ChipBar: View {
                         .padding(.vertical, 6)
                         .foregroundStyle(chip.kind == nil && selected ? Color.black : .white)
                         .background(
-                            Capsule().fill(selected ? chip.color : chip.color.opacity(0.28))
+                            Capsule().fill(selected ? chip.color : chip.color.opacity(0.5))
                         )
                     }
                     .buttonStyle(.plain)
@@ -185,7 +185,7 @@ struct SearchField: View {
         .padding(.horizontal, 10)
         .frame(height: 30)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
-        .frame(maxWidth: 260)
+        .frame(maxWidth: .infinity)
     }
 }
 

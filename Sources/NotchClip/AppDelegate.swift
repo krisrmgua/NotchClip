@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.reload()
             monitor.start()
             notch.start()
+            AppModel.promptForAccessibilityIfNeeded()
         } catch {
             let alert = NSAlert()
             alert.messageText = "NotchClip could not start"

@@ -40,9 +40,13 @@ final class AppModel: ObservableObject {
         try? store.touch(item.id)
         reload()
         onClose?()
-        if NotchSettings.autoPaste, AXIsProcessTrusted() {
-            // Give the panel a moment to close so the app underneath has focus again.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { Self.sendCommandV() }
+        if NotchSettings.autoPaste {
+            if AXIsProcessTrusted() {
+                // Give the panel a moment to close so the app underneath has focus again.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { Self.sendCommandV() }
+            } else {
+                Self.promptForAccessibilityIfNeeded()
+            }
         }
     }
 
@@ -58,10 +62,29 @@ final class AppModel: ObservableObject {
         up?.post(tap: .cgSessionEventTap)
     }
 
-    /// Asks macOS for Accessibility permission (shows the system prompt once).
-    static func requestAccessibility() {
+    /// Shows macOS's own prompt, which has an "Open System Settings" button and adds NotchClip to the list.
+    /// Does nothing when permission is already granted.
+    @discardableResult
+    static func requestAccessibility() -> Bool {
+        if AXIsProcessTrusted() { return true }
         let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(options)
+        return AXIsProcessTrustedWithOptions(options)
+    }
+
+    /// Opens Privacy & Security > Accessibility directly.
+    static func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Prompts at most once per launch, and only when auto-paste is on but permission is missing.
+    private static var askedForAccessibilityThisLaunch = false
+
+    static func promptForAccessibilityIfNeeded() {
+        guard NotchSettings.autoPaste, !askedForAccessibilityThisLaunch, !AXIsProcessTrusted() else { return }
+        askedForAccessibilityThisLaunch = true
+        requestAccessibility()
     }
 
     /// Command click: add or remove from the selection.

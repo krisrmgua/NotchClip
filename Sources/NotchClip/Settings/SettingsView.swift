@@ -38,7 +38,9 @@ struct SettingsView: View {
                             .foregroundStyle(.secondary)
                         Spacer()
                         Button("Allow…") {
-                            AppModel.requestAccessibility()
+                            if !AppModel.requestAccessibility() {
+                                AppModel.openAccessibilitySettings()
+                            }
                             accessibilityOn = AXIsProcessTrusted()
                         }
                     }

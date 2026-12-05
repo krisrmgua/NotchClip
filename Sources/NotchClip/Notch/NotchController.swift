@@ -13,7 +13,7 @@ final class NotchController {
     private var geometry: NotchGeometry?
 
     private let panelWidth: CGFloat = 820
-    private let panelHeight: CGFloat = 322
+    private let panelHeight: CGFloat = 352
 
     init(model: AppModel) {
         self.model = model

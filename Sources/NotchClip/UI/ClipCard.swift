@@ -77,10 +77,16 @@ struct ClipCard: View {
         switch item.kind {
         case .screenshot:
             if let data = item.thumbnail, let image = NSImage(data: data) {
-                Image(nsImage: image)
-                    .resizable()
-                    .scaledToFill()
+                // Color.clear takes the card's size, and the image is fitted inside it and clipped,
+                // so a tall or wide screenshot cannot spill over neighbouring cards.
+                Color.clear
+                    .overlay {
+                        Image(nsImage: image)
+                            .resizable()
+                            .scaledToFill()
+                    }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             } else {
                 Image(systemName: "photo").font(.title).foregroundStyle(.secondary)

@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let monitor = ClipboardMonitor(store: store)
             monitor.onChange = { [weak model] in model?.reload() }
             model.onWillWrite = { [weak monitor] in monitor?.markWritten() }
+            model.onOpenSettings = { [weak self] in self?.openSettings() }
             let notch = NotchController(model: model)
 
             self.model = model

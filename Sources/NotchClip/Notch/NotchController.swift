@@ -40,7 +40,7 @@ final class NotchController {
         let frame = geo.panelFrame(width: panelWidth, height: panelHeight)
         panel.setFrame(frame, display: true)
         if let host = panel.contentView as? NSHostingView<NotchRootView> {
-            host.rootView = NotchRootView(model: model, topInset: geo.contentTopInset)
+            host.rootView = NotchRootView(model: model, topInset: geo.contentTopInset, notchWidth: geo.notch.width)
         }
         model.reload()
         panel.orderFrontRegardless()

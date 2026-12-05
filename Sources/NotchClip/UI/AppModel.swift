@@ -22,6 +22,10 @@ final class AppModel: ObservableObject {
     var onClose: (() -> Void)?
     /// Set by the app so the monitor ignores the paste it is about to make.
     var onWillWrite: (() -> Void)?
+    /// Opens the Settings window from the panel's settings button.
+    var onOpenSettings: (() -> Void)?
+    /// Bumped to move the cursor into the search field.
+    @Published var searchFocusRequest = 0
 
     init(store: ClipStore) {
         self.store = store

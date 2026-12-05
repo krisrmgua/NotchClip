@@ -12,8 +12,9 @@ final class NotchController {
     private var hoverStart: Date?
     private var geometry: NotchGeometry?
 
-    private let panelWidth: CGFloat = 820
-    private let panelHeight: CGFloat = 352
+    private let panelWidth: CGFloat = 864 // 820 for the content plus a flare on each side
+    /// Fits the corner row, collections or selection bar, chips and cards.
+    private let panelHeight: CGFloat = 312
 
     init(model: AppModel) {
         self.model = model

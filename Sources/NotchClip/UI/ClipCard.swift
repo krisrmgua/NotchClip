@@ -149,16 +149,7 @@ struct ClipCard: View {
         }
     }
 
-    private var badgeColor: Color {
-        switch item.kind {
-        case .screenshot: return Color(red: 0.55, green: 0.36, blue: 0.96)
-        case .link: return Color(red: 0.13, green: 0.77, blue: 0.37)
-        case .file, .folder: return Color(red: 0.15, green: 0.39, blue: 0.92)
-        case .email: return Color(red: 0.49, green: 0.23, blue: 0.93)
-        case .color: return Color(red: 0.94, green: 0.27, blue: 0.27)
-        case .text: return Color(white: 0.42)
-        }
-    }
+    private var badgeColor: Color { item.kind.tint }
 
     private var swatch: Color {
         let hex = item.preview.trimmingCharacters(in: CharacterSet(charactersIn: "#"))

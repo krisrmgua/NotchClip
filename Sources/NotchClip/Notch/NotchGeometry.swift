@@ -25,9 +25,9 @@ struct NotchGeometry {
         }
     }
 
-    /// The strip the mouse must enter to open the panel: the notch, widened a little.
+    /// The strip the mouse must enter to open the panel: the notch itself, with only a small margin.
     var hoverZone: CGRect {
-        notch.insetBy(dx: -40, dy: -4).intersection(screenFrame)
+        notch.insetBy(dx: -8, dy: -2).intersection(screenFrame)
     }
 
     /// The panel grows out of the notch and is centred on it, flush with the top of the screen.

@@ -11,18 +11,19 @@ struct NotchRootView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             cornerRow
-            collectionRow
-            ChipBar(model: model)
-            cards
-            if !model.selection.isEmpty {
+            // The selection bar takes the place of the collections row, so the panel never has to resize.
+            if model.selection.isEmpty {
+                collectionRow
+            } else {
                 SelectionBar(model: model)
             }
+            ChipBar(model: model)
+            cards
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 14 + FlaredPanelShape.flare)
         .padding(.bottom, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.black)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(FlaredPanelShape().fill(Color.black))
         .onExitCommand { model.onClose?() }
     }
 
@@ -205,6 +206,37 @@ struct CollectionBar: View {
                 .background(Capsule().fill(selected ? Color.white : Color.white.opacity(0.12)))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The panel's outline. The top corners flare outward into the menu bar (concave fillets, as the notch
+/// itself does), and the bottom corners are rounded. The shape is `flare` points wider than the panel
+/// on each side, so the window must be that much wider than the panel body.
+struct FlaredPanelShape: Shape {
+    static let flare: CGFloat = 22
+    var bottomRadius: CGFloat = 22
+
+    func path(in rect: CGRect) -> Path {
+        let f = Self.flare
+        let r = bottomRadius
+        let left = rect.minX + f
+        let right = rect.maxX - f
+        let top = rect.minY
+        let bottom = rect.maxY
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX, y: top))
+        p.addLine(to: CGPoint(x: rect.maxX, y: top))
+        // Right flare: fills the corner between the top edge and the panel's right side.
+        p.addQuadCurve(to: CGPoint(x: right, y: top + f), control: CGPoint(x: right, y: top))
+        p.addLine(to: CGPoint(x: right, y: bottom - r))
+        p.addQuadCurve(to: CGPoint(x: right - r, y: bottom), control: CGPoint(x: right, y: bottom))
+        p.addLine(to: CGPoint(x: left + r, y: bottom))
+        p.addQuadCurve(to: CGPoint(x: left, y: bottom - r), control: CGPoint(x: left, y: bottom))
+        p.addLine(to: CGPoint(x: left, y: top + f))
+        // Left flare.
+        p.addQuadCurve(to: CGPoint(x: rect.minX, y: top), control: CGPoint(x: left, y: top))
+        p.closeSubpath()
+        return p
     }
 }
 

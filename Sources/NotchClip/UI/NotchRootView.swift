@@ -65,6 +65,20 @@ struct NotchRootView: View {
     }
 }
 
+/// One colour per kind, used by the filter chips and the card badges.
+extension ClipKind {
+    var tint: Color {
+        switch self {
+        case .screenshot: return Color(red: 0.55, green: 0.36, blue: 0.98)
+        case .text: return Color(red: 0.56, green: 0.56, blue: 0.58)
+        case .link: return Color(red: 0.24, green: 0.82, blue: 0.36)
+        case .file, .folder: return Color(red: 0.18, green: 0.45, blue: 1.0)
+        case .email: return Color(red: 0.62, green: 0.34, blue: 0.98)
+        case .color: return Color(red: 0.96, green: 0.31, blue: 0.31)
+        }
+    }
+}
+
 /// Filter chips: All, Screenshots, Text, Links, Files, Email, Colors.
 struct ChipBar: View {
     @ObservedObject var model: AppModel
@@ -79,12 +93,12 @@ struct ChipBar: View {
 
     private let chips: [Chip] = [
         Chip(id: "all", title: "All", symbol: "square.grid.2x2", color: .white, kind: nil),
-        Chip(id: "shot", title: "Screenshots", symbol: "photo", color: Color(red: 0.55, green: 0.36, blue: 0.96), kind: .screenshot),
-        Chip(id: "text", title: "Text", symbol: "text.alignleft", color: Color(white: 0.42), kind: .text),
-        Chip(id: "link", title: "Links", symbol: "link", color: Color(red: 0.13, green: 0.77, blue: 0.37), kind: .link),
-        Chip(id: "file", title: "Files", symbol: "folder.fill", color: Color(red: 0.15, green: 0.39, blue: 0.92), kind: .file),
-        Chip(id: "mail", title: "Email", symbol: "envelope", color: Color(red: 0.49, green: 0.23, blue: 0.93), kind: .email),
-        Chip(id: "color", title: "Colors", symbol: "paintpalette", color: Color(red: 0.94, green: 0.27, blue: 0.27), kind: .color),
+        Chip(id: "shot", title: "Screenshots", symbol: "photo", color: ClipKind.screenshot.tint, kind: .screenshot),
+        Chip(id: "text", title: "Text", symbol: "text.alignleft", color: ClipKind.text.tint, kind: .text),
+        Chip(id: "link", title: "Links", symbol: "link", color: ClipKind.link.tint, kind: .link),
+        Chip(id: "file", title: "Files", symbol: "folder.fill", color: ClipKind.file.tint, kind: .file),
+        Chip(id: "mail", title: "Email", symbol: "envelope", color: ClipKind.email.tint, kind: .email),
+        Chip(id: "color", title: "Colors", symbol: "paintpalette", color: ClipKind.color.tint, kind: .color),
     ]
 
     var body: some View {
@@ -104,8 +118,9 @@ struct ChipBar: View {
                         .padding(.vertical, 6)
                         .foregroundStyle(chip.kind == nil && selected ? Color.black : .white)
                         .background(
-                            Capsule().fill(selected ? chip.color : chip.color.opacity(0.28))
+                            Capsule().fill(chip.kind == nil ? (selected ? Color.white : Color.white.opacity(0.2)) : chip.color)
                         )
+                        .overlay(Capsule().stroke(Color.white, lineWidth: selected && chip.kind != nil ? 2 : 0))
                     }
                     .buttonStyle(.plain)
                 }
@@ -185,7 +200,7 @@ struct SearchField: View {
         .padding(.horizontal, 10)
         .frame(height: 30)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.08)))
-        .frame(maxWidth: 260)
+        .frame(maxWidth: .infinity)
     }
 }
 

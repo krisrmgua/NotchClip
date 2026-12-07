@@ -28,34 +28,57 @@ public enum VaultError: Error {
 }
 
 public enum KeychainKey {
-    /// Returns the history key, creating and saving a random 256-bit key the first time.
-    public static func loadOrCreate(service: String, account: String = "history-key") throws -> SymmetricKey {
-        let query: [String: Any] = [
+    /// Account of the history key. Older builds stored it under `legacyAccount`. Their Keychain entry was
+    /// created before the signing certificate existed, so macOS asked for access again after every rebuild.
+    /// The key is moved to a new entry that this build owns. The key bytes do not change, so the history
+    /// stays readable.
+    public static let currentAccount = "history-key-v2"
+    public static let legacyAccount = "history-key"
+
+    /// Returns the history key. Creates it the first time, and moves a legacy entry to `currentAccount`.
+    public static func loadOrCreate(service: String, account: String = currentAccount,
+                                    legacyAccount: String = legacyAccount) throws -> SymmetricKey {
+        if let key = try read(service: service, account: account) {
+            return key
+        }
+        if let legacy = try read(service: service, account: legacyAccount) {
+            try save(legacy, service: service, account: account)
+            guard try read(service: service, account: account) == legacy else { throw VaultError.badKey }
+            // The new entry is verified, so the old copy can go.
+            _ = SecItemDelete(query(service: service, account: legacyAccount) as CFDictionary)
+            return legacy
+        }
+        let key = SymmetricKey(size: .bits256)
+        try save(key, service: service, account: account)
+        return key
+    }
+
+    private static func query(service: String, account: String) -> [String: Any] {
+        [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
         ]
+    }
+
+    private static func read(service: String, account: String) throws -> SymmetricKey? {
+        var query = query(service: service, account: account)
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
         var item: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &item)
-        if status == errSecSuccess {
-            guard let data = item as? Data, data.count == 32 else { throw VaultError.badKey }
-            return SymmetricKey(data: data)
-        }
-        guard status == errSecItemNotFound else { throw VaultError.keychain(status) }
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw VaultError.keychain(status) }
+        guard let data = item as? Data, data.count == 32 else { throw VaultError.badKey }
+        return SymmetricKey(data: data)
+    }
 
-        let key = SymmetricKey(size: .bits256)
-        let add: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-            kSecValueData as String: key.withUnsafeBytes { Data($0) },
-        ]
-        let addStatus = SecItemAdd(add as CFDictionary, nil)
-        guard addStatus == errSecSuccess else { throw VaultError.keychain(addStatus) }
-        return key
+    private static func save(_ key: SymmetricKey, service: String, account: String) throws {
+        var add = query(service: service, account: account)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        add[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
+        let status = SecItemAdd(add as CFDictionary, nil)
+        guard status == errSecSuccess else { throw VaultError.keychain(status) }
     }
 }
 

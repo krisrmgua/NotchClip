@@ -197,3 +197,23 @@ final class StoreTests: XCTestCase {
         XCTAssertEqual(try second.items().map(\.preview), ["kept across restarts"])
     }
 }
+
+final class KeychainKeyTests: XCTestCase {
+    func testLegacyEntryMovesToCurrentEntryWithTheSameKey() throws {
+        let service = "com.notchclip.tests.\(UUID().uuidString)"
+        defer {
+            for account in [KeychainKey.legacyAccount, KeychainKey.currentAccount] {
+                SecItemDelete([kSecClass as String: kSecClassGenericPassword,
+                               kSecAttrService as String: service,
+                               kSecAttrAccount as String: account] as CFDictionary)
+            }
+        }
+        // An entry under the legacy account, as older builds wrote it.
+        let legacy = try KeychainKey.loadOrCreate(service: service, account: KeychainKey.legacyAccount,
+                                                  legacyAccount: "unused-\(UUID().uuidString)")
+        let moved = try KeychainKey.loadOrCreate(service: service)
+        XCTAssertEqual(moved, legacy, "the history key bytes are unchanged, so old history still opens")
+        let again = try KeychainKey.loadOrCreate(service: service)
+        XCTAssertEqual(again, legacy)
+    }
+}

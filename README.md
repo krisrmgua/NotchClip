@@ -13,6 +13,7 @@ or click a card to copy it back.
 - **Filter chips.** All, Screenshots, Text, Links, Files, Email and Colors.
 - **Collections.** Group items into named collections such as Personal and Work, and add your own with **+**.
 - **Search** across everything in the history.
+- **Clock button** next to search shows the oldest copies first. Pinned items stay on top.
 - **Pin** items so they stay at the top and are never removed.
 - **Multi-select.** Hold Command and click cards, then delete them together or clear the selection.
 - **Copy back.** Click a card to put it on the clipboard. With auto-paste on, NotchClip also presses Command-V in the app you were using.

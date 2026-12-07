@@ -38,6 +38,10 @@ struct NotchRootView: View {
                 CornerButton(symbol: "magnifyingglass", help: "Search") {
                     model.searchFocusRequest += 1
                 }
+                CornerButton(symbol: "clock", active: model.oldestFirst,
+                             help: model.oldestFirst ? "Show newest first" : "Show oldest first") {
+                    model.oldestFirst.toggle()
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 

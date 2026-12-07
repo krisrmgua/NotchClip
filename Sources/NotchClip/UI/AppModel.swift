@@ -13,6 +13,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var items: [ClipItem] = []
     @Published var selection: Set<Int64> = []
     @Published var pinned = false
+    /// The clock button: show the oldest copies first instead of the newest. Pinned items stay on top.
+    @Published var oldestFirst = false { didSet { reload() } }
     @Published var isEditing = false
     @Published var collections: [String] = NotchSettings.collections {
         didSet { NotchSettings.collections = collections }
@@ -33,6 +35,12 @@ final class AppModel: ObservableObject {
 
     func reload() {
         items = (try? store.items(kind: kind, collection: collection, query: query)) ?? []
+        if oldestFirst {
+            items.sort { a, b in
+                if a.pinned != b.pinned { return a.pinned }
+                return a.createdAt < b.createdAt
+            }
+        }
         selection = selection.intersection(Set(items.map(\.id)))
     }
 

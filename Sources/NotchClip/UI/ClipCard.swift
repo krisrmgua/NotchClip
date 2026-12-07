@@ -19,10 +19,13 @@ struct ClipCard: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                     if let name = item.sourceName {
-                        Text(name)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.tertiary)
-                            .lineLimit(1)
+                        HStack(spacing: 4) {
+                            SourceIcon(bundleID: item.sourceBundle)
+                            Text(name)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.tertiary)
+                                .lineLimit(1)
+                        }
                     }
                 }
                 Spacer()
@@ -167,6 +170,33 @@ struct ClipCard: View {
 
     private var relativeTime: String {
         RelativeFormatter.shared.localizedString(for: item.createdAt, relativeTo: Date())
+    }
+}
+
+/// The icon of the app a copy came from, looked up once per bundle ID.
+struct SourceIcon: View {
+    let bundleID: String?
+
+    var body: some View {
+        if let image = SourceIconCache.icon(for: bundleID) {
+            Image(nsImage: image)
+                .resizable()
+                .frame(width: 12, height: 12)
+        }
+    }
+}
+
+@MainActor
+enum SourceIconCache {
+    private static var cache: [String: NSImage] = [:]
+
+    static func icon(for bundleID: String?) -> NSImage? {
+        guard let bundleID, !bundleID.isEmpty else { return nil }
+        if let cached = cache[bundleID] { return cached }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        let image = NSWorkspace.shared.icon(forFile: url.path)
+        cache[bundleID] = image
+        return image
     }
 }
 

@@ -28,9 +28,17 @@ final class AppModel: ObservableObject {
     var onOpenSettings: (() -> Void)?
     /// Bumped to move the cursor into the search field.
     @Published var searchFocusRequest = 0
+    /// Bumped each time the notch panel opens so the card row can scroll to the latest clip.
+    @Published private(set) var openGeneration = 0
 
     init(store: ClipStore) {
         self.store = store
+    }
+
+    /// Called when the notch panel is shown.
+    func noteOpened() {
+        openGeneration &+= 1
+        reload()
     }
 
     func reload() {
@@ -42,6 +50,11 @@ final class AppModel: ObservableObject {
             }
         }
         selection = selection.intersection(Set(items.map(\.id)))
+    }
+
+    /// Item to bring into view when the panel opens (newest copy in the current sort).
+    var latestScrollTargetID: Int64? {
+        oldestFirst ? items.last?.id : items.first?.id
     }
 
     /// Plain click: put the item back on the clipboard and close the panel.

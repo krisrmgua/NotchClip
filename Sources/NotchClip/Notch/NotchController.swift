@@ -43,7 +43,7 @@ final class NotchController {
         if let host = panel.contentView as? NSHostingView<NotchRootView> {
             host.rootView = NotchRootView(model: model, topInset: geo.contentTopInset, notchWidth: geo.notch.width)
         }
-        model.reload()
+        model.noteOpened()
         panel.orderFrontRegardless()
         panel.makeKey()
         lastInside = Date()

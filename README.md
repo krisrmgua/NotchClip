@@ -14,6 +14,8 @@ or click a card to copy it back.
 - **Collections.** Group items into named collections such as Personal and Work, and add your own with **+**.
 - **Search** across everything in the history.
 - **Clock button** next to search shows the oldest copies first. Pinned items stay on top.
+- **Opens on the latest clip.** The card row jumps to your newest copy whenever the panel opens.
+- **Carousel buttons** on the left and right of the cards step through history. The mouse wheel and trackpad also scroll the strip.
 - **Pin** items so they stay at the top and are never removed.
 - **Multi-select.** Hold Command and click cards, then delete them together or clear the selection.
 - **Copy back.** Click a card to put it on the clipboard. With auto-paste on, NotchClip also presses Command-V in the app you were using.

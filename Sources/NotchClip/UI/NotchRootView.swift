@@ -1,3 +1,4 @@
+import AppKit
 import NotchCore
 import SwiftUI
 
@@ -80,13 +81,258 @@ struct NotchRootView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 170)
         } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(model.items) { item in
-                        ClipCard(item: item, model: model)
+            ClipCarousel(model: model)
+        }
+    }
+}
+
+/// Horizontal card strip with open-to-latest scrolling, chevrons, and mouse-wheel support.
+private struct ClipCarousel: View {
+    @ObservedObject var model: AppModel
+    @State private var focusedID: Int64?
+    @StateObject private var wheelTarget = CarouselScrollTarget()
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            HStack(spacing: 6) {
+                if wheelTarget.canScrollLeft {
+                    carouselButton(symbol: "chevron.left", help: "Scroll left") {
+                        scroll(by: -1, proxy: proxy)
                     }
+                    .transition(.opacity)
                 }
-                .padding(.vertical, 2)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(model.items) { item in
+                            ClipCard(item: item, model: model)
+                                .id(item.id)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                    .background(ScrollViewBinder(target: wheelTarget))
+                }
+
+                if wheelTarget.canScrollRight {
+                    carouselButton(symbol: "chevron.right", help: "Scroll right") {
+                        scroll(by: 1, proxy: proxy)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: wheelTarget.canScrollLeft)
+            .animation(.easeOut(duration: 0.15), value: wheelTarget.canScrollRight)
+            .onAppear {
+                wheelTarget.install()
+                scrollToLatest(proxy: proxy, animated: false)
+            }
+            .onDisappear { wheelTarget.remove() }
+            .onChange(of: model.openGeneration) { _, _ in
+                scrollToLatest(proxy: proxy, animated: true)
+            }
+            .onChange(of: model.oldestFirst) { _, _ in
+                scrollToLatest(proxy: proxy, animated: true)
+            }
+            .onChange(of: model.items.map(\.id)) { _, _ in
+                DispatchQueue.main.async { wheelTarget.refreshEdges() }
+            }
+        }
+    }
+
+    private func carouselButton(symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .frame(width: 28, height: 168)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.white.opacity(0.1))
+                )
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .help(help)
+    }
+
+    private func scrollToLatest(proxy: ScrollViewProxy, animated: Bool) {
+        guard let id = model.latestScrollTargetID else { return }
+        focusedID = id
+        let jump = {
+            proxy.scrollTo(id, anchor: UnitPoint.leading)
+            DispatchQueue.main.async { wheelTarget.refreshEdges() }
+        }
+        if animated {
+            withAnimation(.easeOut(duration: 0.2), jump)
+        } else {
+            // Next turn so layout has measured the row before we jump.
+            DispatchQueue.main.async(execute: jump)
+        }
+    }
+
+    private func scroll(by delta: Int, proxy: ScrollViewProxy) {
+        let ids = model.items.map(\.id)
+        guard !ids.isEmpty else { return }
+        let current = focusedID.flatMap { ids.firstIndex(of: $0) } ?? (model.oldestFirst ? ids.count - 1 : 0)
+        let next = min(max(current + delta, 0), ids.count - 1)
+        focusedID = ids[next]
+        withAnimation(.easeInOut(duration: 0.2)) {
+            proxy.scrollTo(ids[next], anchor: .leading)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+            wheelTarget.refreshEdges()
+        }
+    }
+}
+
+/// Holds the AppKit scroll view so a local wheel monitor can pan it horizontally.
+@MainActor
+private final class CarouselScrollTarget: ObservableObject {
+    weak var scrollView: NSScrollView? {
+        didSet { attachBoundsObserver() }
+    }
+    @Published private(set) var canScrollLeft = false
+    @Published private(set) var canScrollRight = false
+
+    private var monitor: Any?
+    private var boundsObserver: NSObjectProtocol?
+
+    func install() {
+        removeMonitor()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            self?.handleWheel(event) ?? event
+        }
+        refreshEdges()
+    }
+
+    func remove() {
+        removeMonitor()
+        detachBoundsObserver()
+    }
+
+    func refreshEdges() {
+        guard let scrollView else {
+            canScrollLeft = false
+            canScrollRight = false
+            return
+        }
+        let clip = scrollView.contentView
+        let x = clip.bounds.origin.x
+        let maxX: CGFloat
+        if let doc = scrollView.documentView {
+            maxX = max(0, doc.bounds.width - clip.bounds.width)
+        } else {
+            maxX = 0
+        }
+        let slop: CGFloat = 1
+        canScrollLeft = x > slop
+        canScrollRight = x < maxX - slop
+    }
+
+    private func removeMonitor() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        monitor = nil
+    }
+
+    private func detachBoundsObserver() {
+        if let boundsObserver {
+            NotificationCenter.default.removeObserver(boundsObserver)
+        }
+        boundsObserver = nil
+    }
+
+    private func attachBoundsObserver() {
+        detachBoundsObserver()
+        guard let scrollView else { return }
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        boundsObserver = NotificationCenter.default.addObserver(
+            forName: NSView.boundsDidChangeNotification,
+            object: scrollView.contentView,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.refreshEdges() }
+        }
+        refreshEdges()
+    }
+
+    private func handleWheel(_ event: NSEvent) -> NSEvent? {
+        guard let scrollView, let window = scrollView.window, event.window == window else {
+            return event
+        }
+        let frameInWindow = scrollView.convert(scrollView.bounds, to: nil)
+        guard frameInWindow.contains(event.locationInWindow) else { return event }
+
+        // Prefer native horizontal deltas; map vertical wheel / swipe onto the strip.
+        let dx = event.scrollingDeltaX
+        let dy = event.scrollingDeltaY
+        let primary = abs(dx) >= abs(dy) ? dx : dy
+        guard primary != 0 else { return event }
+
+        // Trackpads report points; mouse wheels report coarse "line" ticks (~1).
+        // Scale line ticks to roughly one card (176 + 10 gap) per notch.
+        let distance: CGFloat
+        if event.hasPreciseScrollingDeltas {
+            distance = primary
+        } else {
+            distance = primary * 186
+        }
+
+        let clip = scrollView.contentView
+        var origin = clip.bounds.origin
+        origin.x -= distance
+        if let doc = scrollView.documentView {
+            let maxX = max(0, doc.bounds.width - clip.bounds.width)
+            origin.x = min(max(0, origin.x), maxX)
+        }
+        clip.scroll(to: origin)
+        scrollView.reflectScrolledClipView(clip)
+        refreshEdges()
+        return nil
+    }
+}
+
+/// Finds the enclosing `NSScrollView` for the card strip (SwiftUI hosts one under the hood).
+private struct ScrollViewBinder: NSViewRepresentable {
+    let target: CarouselScrollTarget
+
+    func makeNSView(context: Context) -> BinderView {
+        let view = BinderView()
+        view.target = target
+        return view
+    }
+
+    func updateNSView(_ nsView: BinderView, context: Context) {
+        nsView.target = target
+        nsView.bindIfNeeded()
+    }
+
+    final class BinderView: NSView {
+        weak var target: CarouselScrollTarget?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            bindIfNeeded()
+        }
+
+        override func layout() {
+            super.layout()
+            bindIfNeeded()
+        }
+
+        func bindIfNeeded() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                var node: NSView? = self
+                while let cur = node {
+                    if let scroll = cur as? NSScrollView {
+                        self.target?.scrollView = scroll
+                        return
+                    }
+                    node = cur.superview
+                }
             }
         }
     }
